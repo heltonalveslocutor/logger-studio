@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logger Studio Pro</title>
+    <style>
+        :root {
+            --bg-color: #121212; 
+            --card-bg: #1e1e1e;
+            --primary-color: #007bff; 
+            --success-color: #28a745; 
+            --danger-color: #dc3545; 
+            --text-color: #e0e0e0;
+            --input-bg: #2d2d2d;
+        }
+        
+        html { zoom: 125%; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif; 
+            background-color: var(--bg-color);
+            color: var(--text-color); 
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0;
+            padding: 15px;
+        }
+
+        .container {
+            background-color: var(--card-bg); 
+            padding: 30px; 
+            border-radius: 12px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.8); 
+            width: 100%; 
+            max-width: 480px; 
+            border-top: 6px solid var(--primary-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1 { text-align: center; font-size: 1.4rem; margin-bottom: 25px; color: #fff; letter-spacing: 1px; }
+
+        /* PADRONIZAÇÃO DE ESPAÇAMENTO: Todos os labels agora empurram o conteúdo anterior */
+        label { 
+            display: block; 
+            margin-top: 20px; /* Espaçamento uniforme para todos */
+            margin-bottom: 8px; 
+            font-size: 0.7rem; 
+            color: #888; 
+            text-transform: uppercase; 
+            font-weight: bold; 
+        }
+
+        /* O primeiro label (Link) não precisa de margem no topo */
+        .first-label {
+            margin-top: 0 !important;
+        }
+
+        input {
+            width: 100%; padding: 12px; background: var(--input-bg);
+            border: 1px solid #444; border-radius: 8px; color: white;
+            box-sizing: border-box; outline: none; transition: 0.3s; height: 48px;
+        }
+
+        input:focus { border-color: var(--primary-color); background: #333; }
+        
+        /* Ajuste na linha de Duração/Monitoração para respeitar o espaçamento */
+        .row { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 15px; 
+            align-items: end;
+        }
+
+        .monitor-row { 
+            display: flex; align-items: center; justify-content: space-between; 
+            background: #252525; padding: 0 12px; border-radius: 8px; 
+            border: 1px solid #444; height: 48px; box-sizing: border-box;
+        }
+
+        .vu-container { background: #000; padding: 6px; border-radius: 6px; margin: 25px 0 10px 0; border: 1px solid #333; }
+        .vu-meter { height: 16px; background: #0a0a0a; border-radius: 3px; overflow: hidden; position: relative; }
+        #vuBar { 
+            height: 100%; width: 0%; 
+            background: linear-gradient(90deg, #28a745 60%, #ffc107 85%, #dc3545 100%); 
+            transition: width 0.08s ease-out; 
+        }
+
+        .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px; }
+
+        button {
+            width: 100%; padding: 15px; border: none; border-radius: 8px;
+            font-weight: bold; cursor: pointer; font-size: 0.9rem; text-transform: uppercase;
+            transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+
+        #btnConnect { background-color: #444; color: white; }
+        #btnConnect.active { background-color: var(--primary-color); }
+        #btnConnect:disabled { background-color: #222; color: #444; cursor: not-allowed; border: 1px dashed #333; }
+
+        #btnRec { background-color: #333; color: #555; cursor: not-allowed; }
+        #btnRec.ready { background-color: #444; color: white; cursor: pointer; }
+        #btnRec.recording { background-color: var(--danger-color); color: white; animation: pulse-red 1.5s infinite; }
+
+        @keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); } 100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); } }
+
+        .switch { position: relative; display: inline-block; width: 40px; height: 20px; margin: 0; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #444; transition: .4s; border-radius: 20px; }
+        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--success-color); }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        .status-area { text-align: center; margin-top: 25px; border-top: 1px solid #333; padding-top: 15px; }
+        #timerDisplay { font-size: 2rem; font-family: 'Courier New', monospace; color: var(--primary-color); }
+        #statusLabel { font-size: 0.75rem; color: #666; text-transform: uppercase; margin-top: 5px; }
+
+        .inner-footer { 
+            margin-top: 30px; 
+            padding-top: 15px;
+            border-top: 1px solid #333;
+            font-size: 0.75rem; 
+            color: #777; 
+            text-align: center; 
+        }
+        .inner-footer a { color: var(--primary-color); text-decoration: none; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎙️ LOGGER STUDIO PRO</h1>
+
+    <label class="first-label">Link do Streaming</label>
+    <input type="text" id="streamUrl" placeholder="URL da transmissão">
+
+    <label>Nome do Arquivo</label>
+    <input type="text" id="fileName" placeholder="Ex: Gravacao_Ar_Radio">
+
+    <div class="row">
+        <div>
+            <label>Duração (minutos)</label>
+            <input type="number" id="duration" placeholder="0 = Livre" min="0">
+        </div>
+        <div>
+            <label>Monitoração</label>
+            <div class="monitor-row">
+                <span style="font-size: 0.65rem; font-weight: bold; color: #aaa;">OUVIR</span>
+                <label class="switch">
+                    <input type="checkbox" id="muteToggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <div class="vu-container">
+        <div class="vu-meter"><div id="vuBar"></div></div>
+    </div>
+
+    <div class="controls-grid">
+        <button id="btnConnect"><span>▶</span> Ligar Link</button>
+        <button id="btnRec" disabled><span>●</span> Gravar</button>
+    </div>
+
+    <div class="status-area">
+        <div id="timerDisplay">00:00:00</div>
+        <div id="statusLabel">Aguardando Conexão...</div>
+    </div>
+
+    <div class="inner-footer">
+        Desenvolvido por <a href="https://wa.me/5514991540084?text=Olá Helton, estou usando o seu Gravador de Streaming e gostaria de falar sobre um projeto!" target="_blank">Helton Alves | Locutor Publicitário</a>
+    </div>
+</div>
+
+<audio id="audioPlayer" crossorigin="anonymous" style="display:none"></audio>
+
+<script>
+    let mediaRecorder;
+    let audioChunks = [];
+    let timerInterval;
+    let audioContext, analyser, source, gainNode;
+    let isConnected = false;
+    let isRecording = false;
+    let stopTimeout;
+
+    window.onbeforeunload = function() {
+        if (isRecording) return "Gravação em andamento!";
+    };
+
+    const btnConnect = document.getElementById('btnConnect');
+    const btnRec = document.getElementById('btnRec');
+    const audioPlayer = document.getElementById('audioPlayer');
+    const muteToggle = document.getElementById('muteToggle');
+    const vuBar = document.getElementById('vuBar');
+    const statusLabel = document.getElementById('statusLabel');
+    const timerDisplay = document.getElementById('timerDisplay');
+
+    muteToggle.onchange = () => {
+        if (gainNode) gainNode.gain.setTargetAtTime(muteToggle.checked ? 1 : 0, audioContext.currentTime, 0.01);
+    };
+
+    btnConnect.onclick = async () => {
+        const url = document.getElementById('streamUrl').value;
+        if(!url) return alert("Insira o link do streaming.");
+
+        if (!isConnected) {
+            try {
+                statusLabel.innerText = "Conectando...";
+                audioPlayer.src = url;
+                await audioPlayer.play();
+
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    analyser = audioContext.createAnalyser();
+                    gainNode = audioContext.createGain();
+                    source = audioContext.createMediaElementSource(audioPlayer);
+                    source.connect(analyser);
+                    analyser.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                }
+
+                gainNode.gain.value = muteToggle.checked ? 1 : 0;
+                isConnected = true;
+                btnConnect.innerHTML = "<span>■</span> Desligar";
+                btnConnect.classList.add('active');
+                btnRec.disabled = false;
+                btnRec.classList.add('ready');
+                statusLabel.innerText = "Link Online";
+                updateVU();
+            } catch (e) {
+                alert("Erro ao conectar.");
+                statusLabel.innerText = "Erro!";
+            }
+        } else {
+            if (!isRecording) location.reload();
+        }
+    };
+
+    btnRec.onclick = () => {
+        if (!isRecording) startRecording();
+        else stopRecording();
+    };
+
+    function startRecording() {
+        const stream = audioPlayer.captureStream ? audioPlayer.captureStream() : audioPlayer.mozCaptureStream();
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+        mediaRecorder.onstop = saveFile;
+        mediaRecorder.start();
+        
+        isRecording = true;
+        btnConnect.disabled = true;
+        btnRec.innerHTML = "<span>■</span> Parar";
+        btnRec.classList.add('recording');
+        statusLabel.innerText = "Gravando...";
+        startTimer();
+
+        const durationMin = parseFloat(document.getElementById('duration').value);
+        if(durationMin > 0) {
+            stopTimeout = setTimeout(() => {
+                if(isRecording) stopRecording();
+            }, durationMin * 60 * 1000);
+        }
+    }
+
+    function stopRecording() {
+        if(mediaRecorder && mediaRecorder.state !== 'inactive') {
+            mediaRecorder.stop();
+            isRecording = false;
+            btnConnect.disabled = false;
+            clearInterval(timerInterval);
+            clearTimeout(stopTimeout);
+            btnRec.innerHTML = "<span>●</span> Gravar";
+            btnRec.classList.remove('recording');
+            statusLabel.innerText = "Finalizado";
+        }
+    }
+
+    function saveFile() {
+        const blob = new Blob(audioChunks, { type: 'audio/mp3' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const name = document.getElementById('fileName').value || 'Logger_Studio_Rec';
+        a.href = url;
+        a.download = `${name}.mp3`;
+        a.click();
+    }
+
+    function startTimer() {
+        let s = 0;
+        timerDisplay.innerText = "00:00:00";
+        timerInterval = setInterval(() => {
+            s++;
+            const h = Math.floor(s / 3600).toString().padStart(2, '0');
+            const m = Math.floor((s % 3600) / 60).toString().padStart(2, '0');
+            const sec = (s % 60).toString().padStart(2, '0');
+            timerDisplay.innerText = `${h}:${m}:${sec}`;
+        }, 1000);
+    }
+
+    function updateVU() {
+        analyser.fftSize = 64;
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        function draw() {
+            if(!isConnected) return;
+            requestAnimationFrame(draw);
+            analyser.getByteFrequencyData(dataArray);
+            let avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+            vuBar.style.width = Math.min(avg * 1.5, 100) + "%";
+        }
+        draw();
+    }
+</script>
+</body>
+</html>
